@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌈 Угадай, кто спрятался!</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Nunito', 'Arial Rounded MT Bold', Arial, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg,
+        #ff6b6b, #ffa94d, #ffd43b, #69db7c,
+        #4dabf7, #748ffc, #da77f2);
+      background-size: 400% 400%;
+      animation: rainbowBg 6s ease infinite;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    @keyframes rainbowBg {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    h1 {
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 3px 3px 0 #e64980, 6px 6px 0 rgba(0,0,0,0.15);
+      text-align: center;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      font-size: 1.2rem;
+      color: #fff;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+      margin-bottom: 20px;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    .score-box {
+      background: rgba(255,255,255,0.85);
+      border-radius: 20px;
+      padding: 8px 22px;
+      font-size: 1.1rem;
+      font-weight: 900;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .score-box span { font-size: 1.5rem; }
+
+    /* Task bubble */
+    .task-bubble {
+      background: rgba(255,255,255,0.92);
+      border-radius: 30px;
+      padding: 16px 36px;
+      font-size: clamp(1.3rem, 4vw, 2rem);
+      font-weight: 900;
+      text-align: center;
+      margin-bottom: 30px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+      position: relative;
+      border: 4px solid #fff;
+      min-width: 280px;
+    }
+    .task-bubble .find-name {
+      color: #e64980;
+      font-size: 1.3em;
+    }
+    .task-bubble::after {
+      content: '▼';
+      position: absolute;
+      bottom: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 1.4rem;
+      color: rgba(255,255,255,0.9);
+    }
+
+    /* Cards grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      max-width: 540px;
+      width: 100%;
+      margin-bottom: 30px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.2);
+      border: 4px solid rgba(255,255,255,0.7);
+      border-radius: 28px;
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(6px);
+      user-select: none;
+    }
+    .card:hover { transform: scale(1.06); box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+    .card:active { transform: scale(0.97); }
+
+    .card .front, .card .back {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 24px;
+      transition: opacity 0.3s, transform 0.4s;
+    }
+
+    .card .front {
+      font-size: clamp(3rem, 10vw, 5rem);
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card .front .qmark {
+      font-size: clamp(3.5rem, 12vw, 6rem);
+      line-height: 1;
+      filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.2));
+    }
+    .card .front .door-num {
+      font-size: 1rem;
+      color: rgba(255,255,255,0.9);
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .card .back {
+      opacity: 0;
+      transform: scale(0.6);
+      font-size: clamp(2rem, 7vw, 3.5rem);
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card .back .person-name {
+      font-weight: 900;
+      font-size: clamp(1.1rem, 3.5vw, 1.6rem);
+      color: #fff;
+      text-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+    }
+
+    .card.revealed .front { opacity: 0; transform: scale(1.3); }
+    .card.revealed .back  { opacity: 1; transform: scale(1); }
+    .card.revealed { cursor: default; pointer-events: none; }
+
+    .card.correct { border-color: #69db7c; box-shadow: 0 0 0 6px #69db7c, 0 0 40px #69db7c88; }
+    .card.wrong   { border-color: #ff6b6b; box-shadow: 0 0 0 6px #ff6b6b; }
+
+    /* Card color themes */
+    .card:nth-child(1) { background: linear-gradient(135deg, #ff8787cc, #ff6b6bcc); }
+    .card:nth-child(2) { background: linear-gradient(135deg, #ffd43bcc, #ffa94dcc); }
+    .card:nth-child(3) { background: linear-gradient(135deg, #69db7ccc, #38d9a9cc); }
+    .card:nth-child(4) { background: linear-gradient(135deg, #748ffccc, #da77f2cc); }
+
+    /* Message banner */
+    .message {
+      font-size: clamp(1.4rem, 5vw, 2.2rem);
+      font-weight: 900;
+      text-align: center;
+      color: #fff;
+      text-shadow: 2px 2px 8px rgba(0,0,0,0.25);
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 20px;
+      transition: opacity 0.3s;
+    }
+
+    /* Next / Restart buttons */
+    .btn {
+      margin-top: 16px;
+      background: rgba(255,255,255,0.93);
+      border: none;
+      border-radius: 50px;
+      padding: 14px 40px;
+      font-family: inherit;
+      font-size: 1.3rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+      transition: transform 0.15s, box-shadow 0.15s;
+      color: #e64980;
+    }
+    .btn:hover { transform: scale(1.08); box-shadow: 0 10px 28px rgba(0,0,0,0.2); }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0; pointer-events: none; }
+
+    /* Confetti canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* End screen */
+    .end-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      animation: popIn 0.5s cubic-bezier(.17,.67,.47,1.4);
+    }
+    .end-screen.show { display: flex; }
+    .end-screen h2 {
+      font-size: clamp(2rem, 7vw, 3.5rem);
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 3px 3px 0 #e64980;
+      text-align: center;
+    }
+    .end-screen .final-score {
+      background: rgba(255,255,255,0.9);
+      border-radius: 24px;
+      padding: 14px 40px;
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: #e64980;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .shake {
+      animation: shake 0.4s;
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%      { transform: translateX(-10px) rotate(-3deg); }
+      40%      { transform: translateX(10px)  rotate(3deg); }
+      60%      { transform: translateX(-8px)  rotate(-2deg); }
+      80%      { transform: translateX(8px)   rotate(2deg); }
+    }
+
+    .bounce {
+      animation: bounce 0.5s cubic-bezier(.17,.67,.47,1.6);
+    }
+    @keyframes bounce {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.25); }
+      70%  { transform: scale(0.92); }
+      100% { transform: scale(1); }
+    }
+
+    .stars-float {
+      position: fixed;
+      pointer-events: none;
+      z-index: 99;
+      font-size: 2rem;
+      animation: floatUp 1.2s ease forwards;
+    }
+    @keyframes floatUp {
+      0%   { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+      100% { opacity: 0; transform: translateY(-180px) scale(1.5) rotate(30deg); }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<h1>🌈 Угадай, кто спрятался! 🌈</h1>
+<p class="subtitle">Найди нужного человека за волшебной дверью!</p>
+
+<div class="scoreboard">
+  <div class="score-box">✅ Угадал: <span id="correct-count">0</span></div>
+  <div class="score-box">❌ Промах: <span id="wrong-count">0</span></div>
+</div>
+
+<!-- Game area -->
+<div id="game-area">
+  <div class="task-bubble" id="task">
+    Найди: <span class="find-name" id="find-name">...</span>
+  </div>
+
+  <div class="cards-grid" id="cards-grid">
+    <div class="card" data-index="0" onclick="choose(0)">
+      <div class="front"><div class="qmark">🚪</div><div class="door-num">Дверь 1</div></div>
+      <div class="back"><div id="emoji-0">😄</div><div class="person-name" id="name-0"></div></div>
+    </div>
+    <div class="card" data-index="1" onclick="choose(1)">
+      <div class="front"><div class="qmark">🚪</div><div class="door-num">Дверь 2</div></div>
+      <div class="back"><div id="emoji-1">😄</div><div class="person-name" id="name-1"></div></div>
+    </div>
+    <div class="card" data-index="2" onclick="choose(2)">
+      <div class="front"><div class="qmark">🚪</div><div class="door-num">Дверь 3</div></div>
+      <div class="back"><div id="emoji-2">😄</div><div class="person-name" id="name-2"></div></div>
+    </div>
+    <div class="card" data-index="3" onclick="choose(3)">
+      <div class="front"><div class="qmark">🚪</div><div class="door-num">Дверь 4</div></div>
+      <div class="back"><div id="emoji-3">😄</div><div class="person-name" id="name-3"></div></div>
+    </div>
+  </div>
+
+  <div class="message" id="message"></div>
+  <button class="btn" id="next-btn" onclick="nextRound()" disabled>Следующий раунд ➡️</button>
+</div>
+
+<!-- End screen -->
+<div class="end-screen" id="end-screen">
+  <h2 id="end-title">🎉 Игра окончена! 🎉</h2>
+  <div class="final-score" id="final-score"></div>
+  <button class="btn" onclick="restartGame()">🔄 Играть снова!</button>
+</div>
+
+<script>
+  const NAMES = [
+    { name: 'Сергей',  emoji: '👨‍💼', color: '#4dabf7' },
+    { name: 'Лена',    emoji: '👩‍🎨', color: '#f783ac' },
+    { name: 'Кирилл', emoji: '🧑‍🚀', color: '#69db7c' },
+    { name: 'Ксения',  emoji: '👸',   color: '#ffd43b' },
+  ];
+
+  const CORRECT_MSGS = [
+    '🎉 Ура-ура-ура! Молодец!',
+    '🌟 Вот это глаз-алмаз!',
+    '🥳 Ты звезда! Так держать!',
+    '✨ Блестяще! Ты гений!',
+    '🦄 Волшебно угадала!',
+    '🎊 Бум! Попала в точку!',
+    '🍭 Сладкая победа!',
+    '🚀 Взлетаем! Правильно!',
+  ];
+
+  const WRONG_MSGS = [
+    '😹 Ха-ха! Не тут! Пробуй ещё!',
+    '🙈 Ой, не там! Хитрее надо!',
+    '🎭 Они убежали! Ищи дальше!',
+    '🤭 Спрятались очень хорошо!',
+    '😜 Перепрятались! Не сдавайся!',
+    '🐙 Ускользнули! Попробуй ещё!',
+    '🎪 Фокус-покус! Не угадала!',
+    '🌀 Запутали тебя! Давай снова!',
+  ];
+
+  const ROUNDS_TOTAL = 8;
+
+  let correctIndex = -1;
+  let shuffledNames = [];
+  let score = { correct: 0, wrong: 0 };
+  let round = 0;
+  let roundDone = false;
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function startRound() {
+    roundDone = false;
+    document.getElementById('message').textContent = '';
+    document.getElementById('next-btn').disabled = true;
+
+    shuffledNames = shuffle(NAMES);
+    correctIndex = Math.floor(Math.random() * 4);
+
+    const target = shuffledNames[correctIndex];
+    document.getElementById('find-name').textContent = target.name;
+
+    const cards = document.querySelectorAll('.card');
+    cards.forEach((card, i) => {
+      card.classList.remove('revealed', 'correct', 'wrong', 'shake', 'bounce');
+      const person = shuffledNames[i];
+      document.getElementById('name-' + i).textContent = person.name;
+      document.getElementById('emoji-' + i).textContent = person.emoji;
+    });
+
+    // Animate task bubble
+    const tb = document.getElementById('task');
+    tb.classList.remove('bounce');
+    void tb.offsetWidth;
+    tb.classList.add('bounce');
+  }
+
+  function choose(index) {
+    if (roundDone) return;
+    roundDone = true;
+
+    const cards = document.querySelectorAll('.card');
+
+    // Reveal all cards
+    cards.forEach((card, i) => {
+      card.classList.add('revealed');
+      if (i === correctIndex)      card.classList.add('correct');
+      else if (i === index && i !== correctIndex) card.classList.add('wrong');
+    });
+
+    if (index === correctIndex) {
+      score.correct++;
+      const msg = CORRECT_MSGS[Math.floor(Math.random() * CORRECT_MSGS.length)];
+      document.getElementById('message').textContent = msg;
+      launchConfetti();
+      spawnFloaters(['⭐','🌟','✨','🎉','🎊'], cards[index]);
+    } else {
+      score.wrong++;
+      const msg = WRONG_MSGS[Math.floor(Math.random() * WRONG_MSGS.length)];
+      document.getElementById('message').textContent = msg;
+      cards[index].classList.add('shake');
+      spawnFloaters(['😅','💨','🙈','😹'], cards[index]);
+    }
+
+    document.getElementById('correct-count').textContent = score.correct;
+    document.getElementById('wrong-count').textContent = score.wrong;
+
+    round++;
+    if (round >= ROUNDS_TOTAL) {
+      setTimeout(showEndScreen, 1800);
+    } else {
+      document.getElementById('next-btn').disabled = false;
+    }
+  }
+
+  function nextRound() {
+    startRound();
+  }
+
+  function showEndScreen() {
+    document.getElementById('game-area').style.display = 'none';
+    const es = document.getElementById('end-screen');
+    es.classList.add('show');
+
+    const pct = Math.round((score.correct / ROUNDS_TOTAL) * 100);
+    let title = '🎉 Игра окончена!';
+    if (pct === 100) title = '👑 Ты чемпион мира! 👑';
+    else if (pct >= 75) title = '🌟 Потрясающий результат! 🌟';
+    else if (pct >= 50) title = '😊 Хорошая игра! 😊';
+    else title = '🎭 В следующий раз повезёт! 🎭';
+
+    document.getElementById('end-title').textContent = title;
+    document.getElementById('final-score').textContent =
+      `✅ ${score.correct} из ${ROUNDS_TOTAL} — ${pct}%`;
+
+    launchConfetti(true);
+  }
+
+  function restartGame() {
+    score = { correct: 0, wrong: 0 };
+    round = 0;
+    document.getElementById('correct-count').textContent = '0';
+    document.getElementById('wrong-count').textContent   = '0';
+    document.getElementById('end-screen').classList.remove('show');
+    document.getElementById('game-area').style.display = '';
+    startRound();
+  }
+
+  // Floating emoji burst
+  function spawnFloaters(emojis, card) {
+    const rect = card.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top  + rect.height / 2;
+    for (let i = 0; i < 6; i++) {
+      const el = document.createElement('div');
+      el.className = 'stars-float';
+      el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      el.style.left = (cx + (Math.random() - 0.5) * 100) + 'px';
+      el.style.top  = cy + 'px';
+      el.style.animationDelay = (i * 0.08) + 's';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1500);
+    }
+  }
+
+  // Confetti
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  let confettiPieces = [];
+  let confettiActive = false;
+
+  function resizeCanvas() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function launchConfetti(big = false) {
+    const count = big ? 180 : 80;
+    const colors = ['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#4dabf7','#748ffc','#da77f2','#f783ac'];
+    for (let i = 0; i < count; i++) {
+      confettiPieces.push({
+        x: Math.random() * canvas.width,
+        y: -20,
+        w: 8 + Math.random() * 10,
+        h: 6 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 6,
+        vy: 3 + Math.random() * 5,
+        rot: Math.random() * 360,
+        rotV: (Math.random() - 0.5) * 8,
+        alpha: 1,
+      });
+    }
+    if (!confettiActive) animateConfetti();
+  }
+
+  function animateConfetti() {
+    confettiActive = true;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    confettiPieces = confettiPieces.filter(p => p.alpha > 0.05);
+    confettiPieces.forEach(p => {
+      p.x   += p.vx;
+      p.y   += p.vy;
+      p.rot += p.rotV;
+      p.vy  += 0.15;
+      if (p.y > canvas.height * 0.7) p.alpha -= 0.025;
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot * Math.PI / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+    if (confettiPieces.length > 0) {
+      requestAnimationFrame(animateConfetti);
+    } else {
+      confettiActive = false;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  // Start!
+  startRound();
+</script>
+</body>
+</html>
